@@ -1,0 +1,53 @@
+# Compiled binaries
+bin/
+dist/
+build/
+*.exe
+*.out
+*.test
+
+# Go workspace and coverage
+go.work
+go.work.sum
+coverage.out
+coverage.html
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local.yaml
+*.local.yml
+
+# Logs
+*.log
+logs/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# macOS
+.DS_Store
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+crash.log
+
+# Kubernetes local files
+kubeconfig
+*.kubeconfig
+
+# Temporary files
+tmp/
+temp/
+.cache/
+
+# Local database or Temporal data
+data/
+temporal-data/
+postgres-data/
