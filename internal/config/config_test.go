@@ -22,6 +22,22 @@ func TestLoadUsesDefaults(t *testing.T) {
 		)
 	}
 
+	if cfg.Log.Level != defaultLogLevel {
+		t.Errorf(
+			"Log.Level = %q, want %q",
+			cfg.Log.Level,
+			defaultLogLevel,
+		)
+	}
+
+	if cfg.Log.Format != defaultLogFormat {
+		t.Errorf(
+			"Log.Format = %q, want %q",
+			cfg.Log.Format,
+			defaultLogFormat,
+		)
+	}
+
 	if cfg.Server.Port != defaultHTTPPort {
 		t.Errorf(
 			"Server.Port = %d, want %d",
@@ -63,10 +79,21 @@ func TestLoadReadsEnvironmentVariables(t *testing.T) {
 	t.Setenv("TEMPORAL_ADDRESS", "temporal:7233")
 	t.Setenv("TEMPORAL_NAMESPACE", "platform")
 	t.Setenv("TEMPORAL_TASK_QUEUE", "platform-jobs")
+	t.Setenv("SERVICE_NAME", "test-api")
+	t.Setenv("LOG_LEVEL", "debug")
+	t.Setenv("LOG_FORMAT", "text")
 
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load() returned error: %v", err)
+	}
+
+	if cfg.ServiceName != "test-api" {
+		t.Errorf(
+			"ServiceName = %q, want %q",
+			cfg.ServiceName,
+			"test-api",
+		)
 	}
 
 	if cfg.Environment != "test" {
@@ -87,6 +114,14 @@ func TestLoadReadsEnvironmentVariables(t *testing.T) {
 
 	if cfg.Log.Level != "debug" {
 		t.Errorf("Log.Level = %q, want %q", cfg.Log.Level, "debug")
+	}
+
+	if cfg.Log.Format != "text" {
+		t.Errorf(
+			"Log.Format = %q, want %q",
+			cfg.Log.Format,
+			"text",
+		)
 	}
 
 	if cfg.Database.Host != "postgres" {
@@ -166,14 +201,33 @@ func TestDatabaseDSN(t *testing.T) {
 	}
 }
 
+func TestValidateRejectsInvalidLogFormat(t *testing.T) {
+	cfg := validConfig()
+	cfg.Log.Format = "xml"
+
+	err := cfg.Validate()
+	if err == nil {
+		t.Fatal("Validate() returned nil, want an error")
+	}
+
+	if !strings.Contains(err.Error(), "LOG_FORMAT") {
+		t.Errorf(
+			"error = %q, want LOG_FORMAT validation error",
+			err,
+		)
+	}
+}
+
 func clearConfigurationEnvironment(t *testing.T) {
 	t.Helper()
 
 	keys := []string{
+		"SERVICE_NAME",
 		"APP_ENV",
 		"HTTP_PORT",
 		"SHUTDOWN_TIMEOUT",
 		"LOG_LEVEL",
+		"LOG_FORMAT",
 		"DB_HOST",
 		"DB_PORT",
 		"DB_NAME",
@@ -192,13 +246,15 @@ func clearConfigurationEnvironment(t *testing.T) {
 
 func validConfig() Config {
 	return Config{
+		ServiceName: "test-service",
 		Environment: "test",
 		Server: ServerConfig{
 			Port:            8080,
 			ShutdownTimeout: 10 * time.Second,
 		},
 		Log: LogConfig{
-			Level: "info",
+			Level:  "info",
+			Format: "json",
 		},
 		Database: DatabaseConfig{
 			Host:    "localhost",

@@ -10,11 +10,13 @@ import (
 )
 
 const (
+	defaultServiceName     = "ai-cloud-platform"
 	defaultEnvironment     = "local"
 	defaultHTTPPort        = 8080
 	defaultShutdownTimeout = 10 * time.Second
 
-	defaultLogLevel = "info"
+	defaultLogLevel  = "info"
+	defaultLogFormat = "json"
 
 	defaultDatabaseHost     = "localhost"
 	defaultDatabasePort     = 5432
@@ -29,6 +31,7 @@ const (
 )
 
 type Config struct {
+	ServiceName string
 	Environment string
 	Server      ServerConfig
 	Log         LogConfig
@@ -42,7 +45,8 @@ type ServerConfig struct {
 }
 
 type LogConfig struct {
-	Level string
+	Level  string
+	Format string
 }
 
 type DatabaseConfig struct {
@@ -62,13 +66,15 @@ type TemporalConfig struct {
 
 func Load() (Config, error) {
 	cfg := Config{
+		ServiceName: getEnv("SERVICE_NAME", defaultServiceName),
 		Environment: getEnv("APP_ENV", defaultEnvironment),
 		Server: ServerConfig{
 			Port:            getEnvInt("HTTP_PORT", defaultHTTPPort),
 			ShutdownTimeout: getEnvDuration("SHUTDOWN_TIMEOUT", defaultShutdownTimeout),
 		},
 		Log: LogConfig{
-			Level: strings.ToLower(getEnv("LOG_LEVEL", defaultLogLevel)),
+			Level:  strings.ToLower(getEnv("LOG_LEVEL", defaultLogLevel)),
+			Format: strings.ToLower(getEnv("LOG_FORMAT", defaultLogFormat)),
 		},
 		Database: DatabaseConfig{
 			Host:     getEnv("DB_HOST", defaultDatabaseHost),
@@ -95,6 +101,9 @@ func Load() (Config, error) {
 func (c Config) Validate() error {
 	var validationErrors []error
 
+	if strings.TrimSpace(c.ServiceName) == "" {
+		validationErrors = append(validationErrors, errors.New("SERVICE_NAME cannot be empty"))
+	}
 	if strings.TrimSpace(c.Environment) == "" {
 		validationErrors = append(validationErrors, errors.New("APP_ENV cannot be empty"))
 	}
@@ -125,6 +134,15 @@ func (c Config) Validate() error {
 			validationErrors,
 			fmt.Errorf("unsupported LOG_LEVEL: %q", c.Log.Level),
 		)
+	}
+
+	validLogFormats := map[string]struct{}{
+		"text": {},
+		"json": {},
+	}
+
+	if _, ok := validLogFormats[c.Log.Format]; !ok {
+		validationErrors = append(validationErrors, fmt.Errorf("unsupported LOG_FORMAT: %q", c.Log.Format))
 	}
 
 	if strings.TrimSpace(c.Database.Host) == "" {
